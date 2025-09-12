@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>StudySmart</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: "Poppins", sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: linear-gradient(to right, #FFF4E1, #FFDDF9);
+    }
+    header {
+      padding: 10px 20px;
+      background: #6F7B6A;
+      color: white;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 20px;
+    }
+    #controls {
+      display: flex;
+      gap: 10px;
+    }
+    button, select {
+      padding: 5px 10px;
+      border: none;
+      border-radius: 8px;
+      background: #6F7B6A;
+      color: white;
+      cursor: pointer;
+    }
+    main {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+    #calendar {
+      flex: 3;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #ffffff; /* calendar part white */
+    }
+    #calendar-header {
+      display: flex;
+      background: #FFF4E1;
+      border-bottom: 1px solid #ccc;
+    }
+    .day-label {
+      flex: 1;
+      text-align: center;
+      padding: 5px;
+      font-weight: bold;
+      color: #6F7B6A;
+    }
+    #calendar-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      position: relative;
+      overflow-y: auto;
+    }
+    .day-column {
+      border-left: 1px solid #ddd;
+      position: relative;
+    }
+    .time-slot {
+      border-top: 1px solid #f0f0f0;
+      height: 40px;
+      font-size: 10px;
+      padding-left: 2px;
+      color: #555;
+    }
+    .activity {
+      position: absolute;
+      border-radius: 8px;
+      padding: 3px;
+      font-size: 12px;
+      color: white;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .now-line {
+      position: absolute;
+      height: 2px;
+      background: red;
+      width: 100%;
+      z-index: 10;
+    }
+    #sidebar {
+      flex: 1;
+      background: #FFDDF9;
+      border-left: 1px solid #ddd;
+      padding: 10px;
+      overflow-y: auto;
+    }
+    #tasks {
+      margin-top: 20px;
+    }
+    .task {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 5px;
+    }
+    .task input[type="checkbox"] {
+      transform: scale(1.2);
+    }
+    #timers button {
+      margin: 5px 0;
+      width: 100%;
+    }
+    #help {
+      margin-top: 20px;
+      font-size: 12px;
+      background: #FFF4E1;
+      padding: 10px;
+      border-radius: 8px;
+      color: #6F7B6A;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>StudySmart</h1>
+    <div id="controls">
+      <select id="view-toggle">
+        <option value="daily">Daily</option>
+        <option value="weekly" selected>Weekly</option>
+      </select>
+      <select id="bg-toggle">
+        <option value="gradient">Gradient</option>
+        <option value="solid">Solid</option>
+        <option value="pink">Pink</option>
+        <option value="blue">Blue</option>
+        <option value="green">Green</option>
+      </select>
+    </div>
+  </header>
+  <main>
+    <div id="calendar">
+      <div id="calendar-header"></div>
+      <div id="calendar-grid"></div>
+    </div>
+    <aside id="sidebar">
+      <h3>Tasks</h3>
+      <div id="tasks"></div>
+      <input type="text" id="new-task" placeholder="Add a new task">
+      <button onclick="addTask()">Add Task</button>
+      <h3>Timers</h3>
+      <div id="timers">
+        <button onclick="startTimer(15)">15 Min</button>
+        <button onclick="startTimer(30)">30 Min</button>
+        <button onclick="startTimer(45)">45 Min</button>
+        <button onclick="startTimer(60)">60 Min</button>
+      </div>
+      <h3>Help ❓</h3>
+      <div id="help">
+        <p>✔ Double-click a time slot to add an activity.</p>
+        <p>✔ Double-click an activity to edit it inline.</p>
+        <p>✔ Use “recurring” prompt: none, daily, weekdays, weekends, mon,wed,fri etc.</p>
+        <p>✔ Tasks can be checked off when done.</p>
+        <p>✔ Use timers to stay focused.</p>
+        <p>✔ Toggle Daily/Weekly at the top.</p>
+        <p>✔ Change background with dropdown.</p>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const calendarHeader = document.getElementById("calendar-header");
+    const calendarGrid = document.getElementById("calendar-grid");
+    const viewToggle = document.getElementById("view-toggle");
+    const bgToggle = document.getElementById("bg-toggle");
+
+    let activities = [];
+    let tasks = [];
+
+    function renderCalendar() {
+      calendarHeader.innerHTML = "";
+      calendarGrid.innerHTML = "";
+
+      let days = viewToggle.value === "weekly"
+        ? ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]
+        : [new Date().toLocaleDateString("en-US",{weekday:"short"})];
+
+      days.forEach(day => {
+        const label = document.createElement("div");
+        label.className = "day-label";
+        label.textContent = day;
+        calendarHeader.appendChild(label);
+      });
+
+      calendarGrid.style.gridTemplateColumns = `repeat(${days.length}, 1fr)`;
+
+      for (let i=0; i<days.length; i++) {
+        const col = document.createElement("div");
+        col.className = "day-column";
+        for (let h=0; h<24; h++) {
+          const slot = document.createElement("div");
+          slot.className = "time-slot";
+          slot.textContent = h === 0 ? "12 AM" : h<12 ? h+" AM" : (h===12?"12 PM":(h-12)+" PM");
+          slot.dataset.hour = h;
+          slot.dataset.day = i;
+          slot.ondblclick = () => addActivity(i,h);
+          col.appendChild(slot);
+        }
+        calendarGrid.appendChild(col);
+      }
+      drawActivities();
+      drawNowLine();
+    }
+
+    function parseRecurring(recurring) {
+      recurring = recurring.toLowerCase();
+      if (recurring==="daily") return [0,1,2,3,4,5,6];
+      if (recurring==="weekdays") return [1,2,3,4,5];
+      if (recurring==="weekends") return [0,6];
+      if (recurring==="none" || recurring==="") return null;
+      let map={sun:0,mon:1,tue:2,wed:3,thu:4,fri:5,sat:6};
+      return recurring.split(",").map(d=>map[d.trim().slice(0,3)]);
+    }
+
+    function addActivity(day,hour) {
+      const title = prompt("Activity name:");
+      if (!title) return;
+      const duration = parseInt(prompt("Duration (hours):",1)) || 1;
+      const color = prompt("Color (e.g. #ff69b4):","#6F7B6A");
+      const recurring = prompt("Recurring? (none/daily/weekdays/weekends/mon,wed,fri):","none");
+      activities.push({day,hour,duration,title,color,recurring});
+      drawActivities();
+    }
+
+    function drawActivities() {
+      document.querySelectorAll(".activity").forEach(e=>e.remove());
+
+      for (let d=0; d<calendarGrid.children.length; d++) {
+        let col = calendarGrid.children[d];
+        let dayActs = [];
+
+        activities.forEach((a,index)=>{
+          let daysToDraw=[a.day];
+          const parsed=parseRecurring(a.recurring);
+          if(parsed) daysToDraw=parsed;
+          if (daysToDraw.includes(d)) {
+            dayActs.push({...a,index});
+          }
+        });
+
+        dayActs.sort((a,b)=>a.hour-b.hour);
+
+        let groups = [];
+        dayActs.forEach(act=>{
+          let placed=false;
+          for (let g of groups) {
+            if (g.some(a=>!(act.hour+act.duration<=a.hour || a.hour+a.duration<=act.hour))) {
+              g.push(act); placed=true; break;
+            }
+          }
+          if (!placed) groups.push([act]);
+        });
+
+        groups.forEach(group=>{
+          group.forEach((a,i)=>{
+            const block=document.createElement("div");
+            block.className="activity";
+            block.style.top=(a.hour*40)+"px";
+            block.style.height=(a.duration*40)+"px";
+            block.style.width=(100/group.length - 2)+"%";
+            block.style.left=(i*(100/group.length))+"%";
+            block.style.background=a.color;
+            block.textContent=a.title;
+            block.ondblclick=()=>editActivity(a.index);
+            col.appendChild(block);
+          });
+        });
+      }
+    }
+
+    function editActivity(index) {
+      const a = activities[index];
+      const newTitle = prompt("Edit title:",a.title);
+      if (newTitle!==null) a.title=newTitle;
+      const newHour = parseInt(prompt("Edit start hour (0-23):",a.hour));
+      if (!isNaN(newHour)) a.hour=newHour;
+      const newDur = parseInt(prompt("Edit duration:",a.duration));
+      if (!isNaN(newDur)) a.duration=newDur;
+      const newColor = prompt("Edit color:",a.color);
+      if (newColor) a.color=newColor;
+      const newRec = prompt("Edit recurring (none/daily/weekdays/weekends/mon,wed):",a.recurring);
+      if (newRec!==null) a.recurring=newRec;
+      drawActivities();
+    }
+
+    function drawNowLine() {
+      document.querySelectorAll(".now-line").forEach(e=>e.remove());
+      const now=new Date();
+      const day=now.getDay();
+      const hour=now.getHours();
+      const minute=now.getMinutes();
+      if (viewToggle.value==="weekly") {
+        const col=calendarGrid.children[day];
+        if (!col) return;
+        const line=document.createElement("div");
+        line.className="now-line";
+        line.style.top=(hour*40+minute*(40/60))+"px";
+        col.appendChild(line);
+      } else {
+        const col=calendarGrid.children[0];
+        const line=document.createElement("div");
+        line.className="now-line";
+        line.style.top=(hour*40+minute*(40/60))+"px";
+        col.appendChild(line);
+      }
+    }
+    setInterval(drawNowLine,60000);
+
+    function addTask() {
+      const input=document.getElementById("new-task");
+      if (!input.value) return;
+      tasks.push({text:input.value,done:false});
+      input.value="";
+      renderTasks();
+    }
+    function renderTasks() {
+      const div=document.getElementById("tasks");
+      div.innerHTML="";
+      tasks.forEach((t,i)=>{
+        const row=document.createElement("div");
+        row.className="task";
+        const cb=document.createElement("input");
+        cb.type="checkbox";
+        cb.checked=t.done;
+        cb.onchange=()=>{t.done=!t.done;};
+        const span=document.createElement("span");
+        span.textContent=t.text;
+        row.appendChild(cb);
+        row.appendChild(span);
+        div.appendChild(row);
+      });
+    }
+
+    function startTimer(mins) {
+      alert("Timer started for "+mins+" minutes!");
+      setTimeout(()=>alert(mins+" min timer ended!"),mins*60000);
+    }
+
+    bgToggle.onchange=()=>{ 
+      const val=bgToggle.value;
+      if(val==="gradient") document.body.style.background="linear-gradient(to right,#FFF4E1,#FFDDF9)";
+      if(val==="solid") document.body.style.background="#FFF4E1";
+      if(val==="pink") document.body.style.background="#FFDDF9";
+      if(val==="blue") document.body.style.background="#e6f0ff";
+      if(val==="green") document.body.style.background="#e6ffe6";
+    };
+
+    viewToggle.onchange=renderCalendar;
+
+    renderCalendar();
+  </script>
+</body>
+</html>
